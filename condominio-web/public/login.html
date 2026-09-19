@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - Condomínio</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body {
+            background-color: #1f3b5a;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <div class="row">
+            <div class="col-md-4 mx-auto mt-5">
+                <div class="card p-4">
+                    <h1 class="h3 text-center mb-1">Condomínio</h1>
+                    <p class="text-center text-muted mb-4">Acesse o sistema</p>
+
+                    <input type="email" id="txtEmail" class="form-control mb-2" placeholder="E-mail">
+                    <input type="password" id="txtSenha" class="form-control mb-3" placeholder="Senha">
+
+                    <button id="btnEntrar" class="btn btn-primary">Entrar</button>
+
+                    <div id="divResposta" class="mt-3"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import ApiService from './js/ApiService.js';
+
+        document.addEventListener("DOMContentLoaded", () => {
+            const txtEmail = document.getElementById("txtEmail");
+            const txtSenha = document.getElementById("txtSenha");
+            const btnEntrar = document.getElementById("btnEntrar");
+            const divResposta = document.getElementById("divResposta");
+
+            const api = new ApiService();
+
+            btnEntrar.addEventListener("click", async () => {
+                const email = txtEmail.value.trim();
+                const senha = txtSenha.value.trim();
+
+                if (email == "" || senha == "") {
+                    divResposta.textContent = "Preencha o e-mail e a senha.";
+                    divResposta.className = "alert alert-warning mt-3";
+                    return;
+                }
+
+                const resposta = await api.post("/usuarios/login", {
+                    usuario: { email: email, senha: senha }
+                });
+
+                if (resposta.success) {
+                    localStorage.setItem("token", resposta.data.token);
+                    localStorage.setItem("usuario", JSON.stringify(resposta.data.usuario));
+                    window.location.href = "listar.html";
+                } else {
+                    let texto = "Não foi possível conectar à API. O servidor está ligado?";
+                    if (resposta.error && resposta.error.message) {
+                        texto = resposta.error.message;
+                    } else if (resposta.message) {
+                        texto = resposta.message;
+                    }
+                    divResposta.textContent = texto;
+                    divResposta.className = "alert alert-danger mt-3";
+                }
+            });
+        });
+    </script>
+</body>
+</html>
