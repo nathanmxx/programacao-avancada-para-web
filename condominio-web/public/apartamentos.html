@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Apartamentos - Condomínio</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body>
+
+    <nav class="navbar navbar-expand navbar-dark bg-dark">
+        <div class="container-fluid px-4">
+            <a class="navbar-brand" href="listar.html">Condomínio</a>
+            <ul class="navbar-nav me-auto">
+                <li class="nav-item"><a class="nav-link text-nowrap" href="listar.html">Listagem</a></li>
+                <li class="nav-item"><a class="nav-link active text-nowrap" href="apartamentos.html">Apartamentos</a></li>
+                <li class="nav-item"><a class="nav-link text-nowrap" href="areas.html">Áreas Comuns</a></li>
+                <li class="nav-item"><a class="nav-link text-nowrap" href="moradores.html">Moradores</a></li>
+            </ul>
+            <div class="d-flex align-items-center">
+                <span class="text-light text-nowrap me-3">Olá, <strong id="nomeUsuario"></strong></span>
+                <button id="btnSair" class="btn btn-outline-light btn-sm">Sair</button>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container py-4">
+        <h1 class="h3 mb-3">Apartamentos</h1>
+
+        <div class="mb-3">
+            <input type="number" id="txtId" class="form-control mb-2" disabled placeholder="ID (gerado automaticamente)">
+            <input type="text" id="txtNumero" class="form-control mb-2" placeholder="Número (ex: 101)">
+            <input type="text" id="txtBloco" class="form-control mb-2" placeholder="Bloco (ex: A)">
+            <input type="number" id="txtAndar" class="form-control mb-2" placeholder="Andar (ex: 1)">
+            <input type="number" id="txtArea" class="form-control mb-2" step="0.01" placeholder="Área em m² (ex: 65.5)">
+        </div>
+
+        <div class="mb-3" id="divBotoes"></div>
+        <div id="divResposta"></div>
+        <div id="divTabela"></div>
+    </div>
+
+    <script type="module">
+        import Sessao from './js/Sessao.js';
+
+        const sessao = new Sessao();
+        sessao.exigirLogin();
+        sessao.montarBarra();
+
+        const api = sessao.criarApi();
+        const baseUri = "/apartamentos";
+
+        let API_DATA = [];
+
+        const txtId = document.getElementById("txtId");
+        const txtNumero = document.getElementById("txtNumero");
+        const txtBloco = document.getElementById("txtBloco");
+        const txtAndar = document.getElementById("txtAndar");
+        const txtArea = document.getElementById("txtArea");
+        const divBotoes = document.getElementById("divBotoes");
+        const divResposta = document.getElementById("divResposta");
+
+        function createButton(text, className) {
+            const btn = document.createElement("button");
+            btn.textContent = text;
+            btn.className = `btn ${className} me-2 mb-2`;
+            return btn;
+        }
+
+        function exibirMsg(texto, tipo) {
+            divResposta.textContent = texto;
+            divResposta.className = "alert alert-" + tipo;
+        }
+
+        function limparCampos() {
+            txtId.value = "";
+            txtNumero.value = "";
+            txtBloco.value = "";
+            txtAndar.value = "";
+            txtArea.value = "";
+        }
+
+        const btnCadastrar = createButton("Cadastrar", "btn-success");
+        btnCadastrar.onclick = async function () {
+            if (txtNumero.value.trim() == "" || txtBloco.value.trim() == "" ||
+                txtAndar.value.trim() == "" || txtArea.value.trim() == "") {
+                exibirMsg("Preencha todos os campos.", "warning");
+                return;
+            }
+
+            const obj = {
+                apartamento: {
+                    numero: txtNumero.value.trim(),
+                    bloco: txtBloco.value.trim(),
+                    andar: Number(txtAndar.value),
+                    area: Number(txtArea.value)
+                }
+            };
+
+            const resposta = await api.post(baseUri, obj);
+            if (!sessao.verificarAcesso(resposta)) return;
+
+            if (resposta.success) {
+                exibirMsg("Apartamento cadastrado com sucesso!", "success");
+                limparCampos();
+                listAll();
+            } else {
+                exibirMsg(resposta.message || "Não foi possível cadastrar.", "danger");
+            }
+        };
+        divBotoes.appendChild(btnCadastrar);
+
+        const btnAtualizar = createButton("Atualizar", "btn-warning");
+        btnAtualizar.onclick = async function () {
+            const id = txtId.value;
+            if (id == "") {
+                exibirMsg("Clique em Selecionar na tabela para escolher o apartamento.", "warning");
+                return;
+            }
+            if (txtNumero.value.trim() == "" || txtBloco.value.trim() == "" ||
+                txtAndar.value.trim() == "" || txtArea.value.trim() == "") {
+                exibirMsg("Preencha todos os campos.", "warning");
+                return;
+            }
+
+            const numero = txtNumero.value.trim();
+            const repetido = API_DATA.find(a => a.numero == numero && a.idApartamento != id);
+            if (repetido) {
+                exibirMsg("Já existe outro apartamento com o número " + numero + ".", "danger");
+                return;
+            }
+
+            const obj = {
+                apartamento: {
+                    numero: numero,
+                    bloco: txtBloco.value.trim(),
+                    andar: Number(txtAndar.value),
+                    area: Number(txtArea.value)
+                }
+            };
+
+            const resposta = await api.put(baseUri, id, obj);
+            if (!sessao.verificarAcesso(resposta)) return;
+
+            if (resposta.success) {
+                exibirMsg("Apartamento atualizado com sucesso!", "success");
+                limparCampos();
+                listAll();
+            } else {
+                exibirMsg(resposta.message || "Não foi possível atualizar.", "danger");
+            }
+        };
+        divBotoes.appendChild(btnAtualizar);
+
+        async function excluir(id) {
+            const item = API_DATA.find(a => a.idApartamento == id);
+
+            const respMoradores = await api.get("/moradores");
+            if (!sessao.verificarAcesso(respMoradores)) return;
+            const morador = respMoradores.data.moradores.find(m => m.idApartamento == id);
+            if (morador) {
+                exibirMsg("Não é possível excluir: " + morador.nomeMorador + " mora neste apartamento.", "danger");
+                return;
+            }
+
+            if (!confirm("Confirma excluir o apartamento " + item.numero + " - Bloco " + item.bloco + "?")) {
+                return;
+            }
+
+            const resposta = await api.delete(baseUri, id);
+            if (resposta != null && resposta.success) {
+                exibirMsg("Apartamento excluído com sucesso!", "success");
+                limparCampos();
+                listAll();
+            } else {
+                exibirMsg("Não foi possível excluir o apartamento.", "danger");
+            }
+        }
+
+        const btnExcluir = createButton("Excluir", "btn-danger");
+        btnExcluir.onclick = function () {
+            if (txtId.value == "") {
+                exibirMsg("Clique em Selecionar na tabela para escolher o apartamento.", "warning");
+                return;
+            }
+            excluir(txtId.value);
+        };
+        divBotoes.appendChild(btnExcluir);
+
+        const btnLimpar = createButton("Limpar", "btn-secondary");
+        btnLimpar.onclick = function () {
+            limparCampos();
+            divResposta.textContent = "";
+            divResposta.className = "";
+        };
+        divBotoes.appendChild(btnLimpar);
+
+        async function listAll() {
+            const resposta = await api.get(baseUri);
+            if (!sessao.verificarAcesso(resposta)) return;
+
+            API_DATA = resposta.data.apartamentos;
+            renderTable(API_DATA);
+        }
+
+        function renderTable(dados) {
+            const divTabela = document.getElementById("divTabela");
+            divTabela.innerHTML = "";
+
+            const table = document.createElement("table");
+            table.className = "table table-bordered table-striped";
+
+            const thead = document.createElement("thead");
+            thead.className = "table-light";
+            const trHead = document.createElement("tr");
+            ["ID", "Número", "Bloco", "Andar", "Área (m²)", "Ações"].forEach(text => {
+                const th = document.createElement("th");
+                th.textContent = text;
+                trHead.appendChild(th);
+            });
+            thead.appendChild(trHead);
+            table.appendChild(thead);
+
+            const tbody = document.createElement("tbody");
+            dados.forEach(item => {
+                const tr = document.createElement("tr");
+
+                [item.idApartamento, item.numero, item.bloco, item.andar, item.area].forEach(valor => {
+                    const td = document.createElement("td");
+                    td.textContent = valor;
+                    tr.appendChild(td);
+                });
+
+                const tdAcoes = document.createElement("td");
+
+                const btnSel = createButton("Selecionar", "btn-sm btn-info");
+                btnSel.onclick = function () {
+                    txtId.value = item.idApartamento;
+                    txtNumero.value = item.numero;
+                    txtBloco.value = item.bloco;
+                    txtAndar.value = item.andar;
+                    txtArea.value = item.area;
+                    exibirMsg("Apartamento " + item.numero + " selecionado. Altere os campos e clique em Atualizar.", "info");
+                };
+                tdAcoes.appendChild(btnSel);
+
+                const btnExc = createButton("Excluir", "btn-sm btn-danger");
+                btnExc.onclick = function () {
+                    excluir(item.idApartamento);
+                };
+                tdAcoes.appendChild(btnExc);
+
+                tr.appendChild(tdAcoes);
+                tbody.appendChild(tr);
+            });
+
+            table.appendChild(tbody);
+            divTabela.appendChild(table);
+        }
+
+        listAll();
+    </script>
+</body>
+</html>
