@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+  <meta charset="UTF-8" />
+  <title>Painel - Sistema de Condominio</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link href="/css/bootstrap.min.css" rel="stylesheet" />
+  <style>
+    body {
+      padding: 2em;
+    }
+
+    table {
+      margin-top: 1em;
+    }
+  </style>
+</head>
+
+<body class="container">
+
+  <div class="alert alert-success py-1 px-2 mb-3" style="font-size:.85rem">
+    Front end da <strong>API Node (Express)</strong> &middot; porta 8080
+  </div>
+
+  <div id="divUsuario" class="mb-4"></div>
+
+  <h1 class="mb-4">Painel</h1>
+
+  <div class="list-group mb-4">
+    <a class="list-group-item list-group-item-action" href="Apartamentos.html">Apartamentos</a>
+    <a class="list-group-item list-group-item-action" href="Moradores.html">Moradores</a>
+    <a class="list-group-item list-group-item-action" href="Veiculos.html">Veiculos</a>
+  </div>
+
+  <div id="divBotoes"></div>
+
+  <script type="module">
+    const divUsuario = document.getElementById("divUsuario");
+    const divBotoes = document.getElementById("divBotoes");
+
+    let userData = localStorage.getItem("userData");
+
+    if (userData) {
+      userData = JSON.parse(userData);
+      divUsuario.textContent = "Bem vindo (" + userData.data.usuario[0].nomeUsuario + ")";
+      divUsuario.className = "alert alert-primary";
+    } else {
+      window.location.href = "Login.html";
+    }
+
+    const btnSair = document.createElement("button");
+    btnSair.textContent = "Sair";
+    btnSair.className = "btn btn-outline-secondary";
+    btnSair.onclick = function () {
+      localStorage.removeItem("userData");
+      window.location.href = "Login.html";
+    };
+    divBotoes.appendChild(btnSair);
+</script>
+
+</body>
+
+</html>

@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+  <meta charset="UTF-8" />
+  <title>Login - Sistema de Condominio</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link href="/css/bootstrap.min.css" rel="stylesheet" />
+  <style>
+    body {
+      padding: 2em;
+    }
+
+    table {
+      margin-top: 1em;
+    }
+  </style>
+</head>
+
+<body class="container">
+
+  <div class="alert alert-success py-1 px-2 mb-3" style="font-size:.85rem">
+    Front end da <strong>API Node (Express)</strong> &middot; porta 8080
+  </div>
+
+  <h1 class="mb-4">Sistema de Condominio</h1>
+  <h5 class="mb-4 text-secondary">Login</h5>
+
+  <div class="mb-3">
+    <input type="text" id="txtUsuario" class="form-control mb-2" placeholder="email" />
+    <input type="password" id="txtSenha" class="form-control mb-2" placeholder="senha" />
+  </div>
+
+  <div class="mb-3" id="divBotoes"></div>
+  <div id="divResposta"></div>
+
+  <div class="mt-4 text-secondary small">
+    Usuario de teste: <strong>admin@condominio.com</strong> / senha <strong>admin123</strong><br />
+    Este front end fala com a <strong>API Node (Express)</strong><br />
+    http://localhost:8080/Login.html
+  </div>
+
+  <script type="module">
+    import ApiService from './ApiService.js';
+
+    const api = new ApiService(null);
+
+    const txtUsuario = document.getElementById("txtUsuario");
+    const txtSenha = document.getElementById("txtSenha");
+    const divBotoes = document.getElementById("divBotoes");
+    const divResposta = document.getElementById("divResposta");
+
+    function createButton(text, className) {
+      const btn = document.createElement("button");
+      btn.textContent = text;
+      btn.className = `btn ${className} me-2 mb-2`;
+      return btn;
+    }
+
+    const btnLogin = createButton("Entrar", "btn-primary");
+    btnLogin.onclick = async function btnLogin_click() {
+      if (txtUsuario.value.trim() == "") {
+        divResposta.textContent = "Email invalido";
+        divResposta.className = "alert alert-danger";
+        return;
+      }
+      if (txtSenha.value.trim() == "") {
+        divResposta.textContent = "Senha invalida";
+        divResposta.className = "alert alert-danger";
+        return;
+      }
+
+      const dadosLogin = {
+        "usuario": {
+          "email": txtUsuario.value.trim(),
+          "senha": txtSenha.value.trim()
+        }
+      };
+
+      const respostaAPI = await api.post("/api/v1/usuarios/login", dadosLogin);
+
+      if (respostaAPI.success == true) {
+        localStorage.setItem("userData", JSON.stringify(respostaAPI));
+        window.location.href = "dashboard.html";
+      } else {
+        divResposta.textContent = respostaAPI.message || "Falha no login";
+        divResposta.className = "alert alert-danger";
+      }
+    };
+    divBotoes.appendChild(btnLogin);
+
+    txtSenha.onkeyup = function (evento) {
+      if (evento.key === "Enter") {
+        btnLogin.click();
+      }
+    };
+</script>
+
+</body>
+
+</html>
