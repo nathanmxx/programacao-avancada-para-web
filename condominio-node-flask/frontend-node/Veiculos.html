@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+  <meta charset="UTF-8" />
+  <title>Veiculos</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link href="/css/bootstrap.min.css" rel="stylesheet" />
+  <style>
+    body {
+      padding: 2em;
+    }
+
+    table {
+      margin-top: 1em;
+    }
+  </style>
+</head>
+
+<body class="container">
+
+  <div class="alert alert-success py-1 px-2 mb-3" style="font-size:.85rem">
+    Front end da <strong>API Node (Express)</strong> &middot; porta 8080
+  </div>
+
+  <a href="dashboard.html">&larr; Painel</a>
+
+  <h1 class="mb-4">Veiculos</h1>
+
+  <div class="mb-3">
+    <label class="form-label">Id (preenchido ao selecionar na tabela)</label>
+    <input type="number" id="txtidVeiculo" class="form-control mb-2" disabled />
+    <label class="form-label">Placa</label>
+    <input type="text" id="txtplaca" class="form-control mb-2" placeholder="Placa" />
+    <label class="form-label">Modelo</label>
+    <input type="text" id="txtmodelo" class="form-control mb-2" placeholder="Modelo" />
+    <label class="form-label">Cor</label>
+    <input type="text" id="txtcor" class="form-control mb-2" placeholder="Cor" />
+    <label class="form-label">Morador</label>
+    <select id="txtidMorador" class="form-select mb-2"></select>
+  </div>
+
+  <div class="mb-3" id="divBotoes"></div>
+
+  <div class="row g-2 mb-3">
+    <div class="col-auto">
+      <select id="cmbCampoFiltro" class="form-select">
+      <option value="placa">Placa</option>
+      <option value="modelo">Modelo</option>
+      <option value="cor">Cor</option>
+      <option value="nomeMorador">Morador</option>
+      </select>
+    </div>
+    <div class="col-auto">
+      <input type="text" id="txtFiltro" class="form-control" placeholder="filtrar por..." />
+    </div>
+    <div class="col-auto" id="divBotoesFiltro"></div>
+  </div>
+
+  <div id="divResposta"></div>
+  <div id="divTabela"></div>
+
+  <script type="module">
+    import ApiService from './ApiService.js';
+
+    let userData = localStorage.getItem("userData");
+
+    if (userData) {
+      userData = JSON.parse(userData);
+    } else {
+      window.location.href = "Login.html";
+    }
+
+    const token = userData.data.token;
+
+    const api = new ApiService(token);
+
+    let API_DATA = [];
+
+    const txtidVeiculo = document.getElementById("txtidVeiculo");
+    const txtplaca = document.getElementById("txtplaca");
+    const txtmodelo = document.getElementById("txtmodelo");
+    const txtcor = document.getElementById("txtcor");
+    const txtidMorador = document.getElementById("txtidMorador");
+
+    const cmbCampoFiltro = document.getElementById("cmbCampoFiltro");
+    const txtFiltro = document.getElementById("txtFiltro");
+    const divBotoes = document.getElementById("divBotoes");
+    const divBotoesFiltro = document.getElementById("divBotoesFiltro");
+    const divResposta = document.getElementById("divResposta");
+    const divTabela = document.getElementById("divTabela");
+
+    function createButton(text, className) {
+      const btn = document.createElement("button");
+      btn.textContent = text;
+      btn.className = `btn ${className} me-2 mb-2`;
+      return btn;
+    }
+
+    function mostrarMensagem(texto, classe) {
+      divResposta.textContent = texto;
+      divResposta.className = classe;
+    }
+
+    function montarObjeto() {
+      return {
+        "veiculo": {
+          "placa": txtplaca.value.trim(),
+          "modelo": txtmodelo.value.trim(),
+          "cor": txtcor.value.trim(),
+          "idMorador": parseInt(txtidMorador.value)
+        }
+      };
+    }
+
+    function limparFormulario() {
+      txtidVeiculo.value = "";
+      txtplaca.value = "";
+      txtmodelo.value = "";
+      txtcor.value = "";
+      mostrarMensagem("", "");
+    }
+
+    const btnListar = createButton("Listar", "btn-primary");
+    btnListar.onclick = async function () {
+      await listAll();
+    };
+    divBotoes.appendChild(btnListar);
+
+    const btnCriar = createButton("Criar", "btn-success");
+    btnCriar.onclick = async function () {
+      const resposta = await api.post("/api/v1/veiculos", montarObjeto());
+
+      if (resposta.success == true) {
+        mostrarMensagem(resposta.message, "alert alert-success");
+        limparFormulario();
+      } else {
+        mostrarMensagem(resposta.error ? resposta.error.message : resposta.message, "alert alert-danger");
+      }
+
+      await listAll();
+    };
+    divBotoes.appendChild(btnCriar);
+
+    const btnAtualizar = createButton("Atualizar", "btn-warning");
+    btnAtualizar.onclick = async function () {
+      const id = txtidVeiculo.value;
+
+      if (!id) {
+        mostrarMensagem("Selecione um registro na tabela primeiro.", "alert alert-danger");
+        return;
+      }
+
+      const resposta = await api.put("/api/v1/veiculos", id, montarObjeto());
+
+      if (resposta.success == true) {
+        mostrarMensagem(resposta.message, "alert alert-success");
+      } else {
+        mostrarMensagem(resposta.error ? resposta.error.message : resposta.message, "alert alert-danger");
+      }
+
+      await listAll();
+    };
+    divBotoes.appendChild(btnAtualizar);
+
+    const btnLimpar = createButton("Limpar", "btn-secondary");
+    btnLimpar.onclick = function () {
+      limparFormulario();
+    };
+    divBotoes.appendChild(btnLimpar);
+
+    const btnFiltrar = createButton("Filtrar", "btn-outline-primary");
+    btnFiltrar.onclick = function () {
+      renderTable(filtrar());
+    };
+    divBotoesFiltro.appendChild(btnFiltrar);
+
+    const btnLimparFiltro = createButton("Limpar filtro", "btn-outline-secondary");
+    btnLimparFiltro.onclick = function () {
+      txtFiltro.value = "";
+      renderTable(API_DATA);
+    };
+    divBotoesFiltro.appendChild(btnLimparFiltro);
+
+    txtFiltro.onkeyup = function () {
+      renderTable(filtrar());
+    };
+
+    function filtrar() {
+      const texto = txtFiltro.value.trim().toLowerCase();
+      const campo = cmbCampoFiltro.value;
+
+      if (texto == "") {
+        return API_DATA;
+      }
+
+      return API_DATA.filter(function (item) {
+        const valor = item[campo];
+        if (valor === null || valor === undefined) {
+          return false;
+        }
+        return String(valor).toLowerCase().includes(texto);
+      });
+    }
+
+    async function carregarOpcoes() {
+      const resposta = await api.get("/api/v1/moradores");
+      txtidMorador.innerHTML = "";
+
+      if (resposta.success == true) {
+        resposta.data.moradores.forEach(registro => {
+          const option = document.createElement("option");
+          option.value = registro.idMorador;
+          option.textContent = registro.nomeMorador;
+          txtidMorador.appendChild(option);
+        });
+      }
+    }
+
+    async function listAll() {
+      const resposta = await api.get("/api/v1/veiculos");
+
+      if (resposta.success == true) {
+        API_DATA = resposta.data.veiculos;
+        renderTable(filtrar());
+      } else {
+        mostrarMensagem(resposta.message || "Falha ao listar", "alert alert-danger");
+      }
+    }
+
+    function renderTable(dados) {
+      divTabela.innerHTML = "";
+
+      const table = document.createElement("table");
+      table.className = "table table-bordered table-striped";
+
+      const thead = document.createElement("thead");
+      thead.className = "table-light";
+      const trHead = document.createElement("tr");
+
+      ["Id", "Placa", "Modelo", "Cor", "Morador", "Acoes"].forEach(texto => {
+        const th = document.createElement("th");
+        th.textContent = texto;
+        trHead.appendChild(th);
+      });
+
+      thead.appendChild(trHead);
+      table.appendChild(thead);
+
+      const tbody = document.createElement("tbody");
+
+      dados.forEach(item => {
+        const tr = document.createElement("tr");
+
+          const tdidVeiculo = document.createElement("td");
+          tdidVeiculo.textContent = item.idVeiculo;
+          tr.appendChild(tdidVeiculo);
+
+          const tdplaca = document.createElement("td");
+          tdplaca.textContent = item.placa;
+          tr.appendChild(tdplaca);
+
+          const tdmodelo = document.createElement("td");
+          tdmodelo.textContent = item.modelo;
+          tr.appendChild(tdmodelo);
+
+          const tdcor = document.createElement("td");
+          tdcor.textContent = item.cor;
+          tr.appendChild(tdcor);
+
+          const tdnomeMorador = document.createElement("td");
+          tdnomeMorador.textContent = item.nomeMorador;
+          tr.appendChild(tdnomeMorador);
+
+        const tdAcoes = document.createElement("td");
+
+        const btnSel = createButton("Selecionar", "btn-sm btn-info");
+        btnSel.onclick = function () {
+          txtplaca.value = item.placa;
+          txtmodelo.value = item.modelo;
+          txtcor.value = item.cor;
+          txtidMorador.value = item.idMorador;
+          txtidVeiculo.value = item.idVeiculo;
+          mostrarMensagem("", "");
+        };
+        tdAcoes.appendChild(btnSel);
+
+        const btnExc = createButton("Excluir", "btn-sm btn-danger");
+        btnExc.onclick = async function () {
+          if (confirm("Confirma excluir o registro de id " + item.idVeiculo + "?")) {
+            const resposta = await api.delete("/api/v1/veiculos", item.idVeiculo);
+
+            if (resposta && resposta.success == true) {
+              mostrarMensagem(resposta.message, "alert alert-success");
+            } else if (resposta) {
+              mostrarMensagem(resposta.error ? resposta.error.message : resposta.message, "alert alert-danger");
+            } else {
+              mostrarMensagem("Nao foi possivel excluir este registro.", "alert alert-danger");
+            }
+
+            await listAll();
+          }
+        };
+        tdAcoes.appendChild(btnExc);
+
+        tr.appendChild(tdAcoes);
+        tbody.appendChild(tr);
+      });
+
+      table.appendChild(tbody);
+      divTabela.appendChild(table);
+    }
+
+    await carregarOpcoes();
+    await listAll();
+</script>
+
+</body>
+
+</html>

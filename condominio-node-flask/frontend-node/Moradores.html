@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+  <meta charset="UTF-8" />
+  <title>Moradores</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link href="/css/bootstrap.min.css" rel="stylesheet" />
+  <style>
+    body {
+      padding: 2em;
+    }
+
+    table {
+      margin-top: 1em;
+    }
+  </style>
+</head>
+
+<body class="container">
+
+  <div class="alert alert-success py-1 px-2 mb-3" style="font-size:.85rem">
+    Front end da <strong>API Node (Express)</strong> &middot; porta 8080
+  </div>
+
+  <a href="dashboard.html">&larr; Painel</a>
+
+  <h1 class="mb-4">Moradores</h1>
+
+  <div class="mb-3">
+    <label class="form-label">Id (preenchido ao selecionar na tabela)</label>
+    <input type="number" id="txtidMorador" class="form-control mb-2" disabled />
+    <label class="form-label">Nome</label>
+    <input type="text" id="txtnomeMorador" class="form-control mb-2" placeholder="Nome" />
+    <label class="form-label">CPF</label>
+    <input type="text" id="txtcpf" class="form-control mb-2" placeholder="CPF" />
+    <label class="form-label">Email</label>
+    <input type="text" id="txtemail" class="form-control mb-2" placeholder="Email" />
+    <label class="form-label">Telefone</label>
+    <input type="text" id="txttelefone" class="form-control mb-2" placeholder="Telefone" />
+    <label class="form-label">Apartamento</label>
+    <select id="txtidApartamento" class="form-select mb-2"></select>
+  </div>
+
+  <div class="mb-3" id="divBotoes"></div>
+
+  <div class="row g-2 mb-3">
+    <div class="col-auto">
+      <select id="cmbCampoFiltro" class="form-select">
+      <option value="nomeMorador">Nome</option>
+      <option value="cpf">CPF</option>
+      <option value="email">Email</option>
+      <option value="numero">Apto</option>
+      <option value="bloco">Bloco</option>
+      </select>
+    </div>
+    <div class="col-auto">
+      <input type="text" id="txtFiltro" class="form-control" placeholder="filtrar por..." />
+    </div>
+    <div class="col-auto" id="divBotoesFiltro"></div>
+  </div>
+
+  <div id="divResposta"></div>
+  <div id="divTabela"></div>
+
+  <script type="module">
+    import ApiService from './ApiService.js';
+
+    let userData = localStorage.getItem("userData");
+
+    if (userData) {
+      userData = JSON.parse(userData);
+    } else {
+      window.location.href = "Login.html";
+    }
+
+    const token = userData.data.token;
+
+    const api = new ApiService(token);
+
+    let API_DATA = [];
+
+    const txtidMorador = document.getElementById("txtidMorador");
+    const txtnomeMorador = document.getElementById("txtnomeMorador");
+    const txtcpf = document.getElementById("txtcpf");
+    const txtemail = document.getElementById("txtemail");
+    const txttelefone = document.getElementById("txttelefone");
+    const txtidApartamento = document.getElementById("txtidApartamento");
+
+    const cmbCampoFiltro = document.getElementById("cmbCampoFiltro");
+    const txtFiltro = document.getElementById("txtFiltro");
+    const divBotoes = document.getElementById("divBotoes");
+    const divBotoesFiltro = document.getElementById("divBotoesFiltro");
+    const divResposta = document.getElementById("divResposta");
+    const divTabela = document.getElementById("divTabela");
+
+    function createButton(text, className) {
+      const btn = document.createElement("button");
+      btn.textContent = text;
+      btn.className = `btn ${className} me-2 mb-2`;
+      return btn;
+    }
+
+    function mostrarMensagem(texto, classe) {
+      divResposta.textContent = texto;
+      divResposta.className = classe;
+    }
+
+    function montarObjeto() {
+      return {
+        "morador": {
+          "nomeMorador": txtnomeMorador.value.trim(),
+          "cpf": txtcpf.value.trim(),
+          "email": txtemail.value.trim(),
+          "telefone": txttelefone.value.trim(),
+          "idApartamento": parseInt(txtidApartamento.value)
+        }
+      };
+    }
+
+    function limparFormulario() {
+      txtidMorador.value = "";
+      txtnomeMorador.value = "";
+      txtcpf.value = "";
+      txtemail.value = "";
+      txttelefone.value = "";
+      mostrarMensagem("", "");
+    }
+
+    const btnListar = createButton("Listar", "btn-primary");
+    btnListar.onclick = async function () {
+      await listAll();
+    };
+    divBotoes.appendChild(btnListar);
+
+    const btnCriar = createButton("Criar", "btn-success");
+    btnCriar.onclick = async function () {
+      const resposta = await api.post("/api/v1/moradores", montarObjeto());
+
+      if (resposta.success == true) {
+        mostrarMensagem(resposta.message, "alert alert-success");
+        limparFormulario();
+      } else {
+        mostrarMensagem(resposta.error ? resposta.error.message : resposta.message, "alert alert-danger");
+      }
+
+      await listAll();
+    };
+    divBotoes.appendChild(btnCriar);
+
+    const btnAtualizar = createButton("Atualizar", "btn-warning");
+    btnAtualizar.onclick = async function () {
+      const id = txtidMorador.value;
+
+      if (!id) {
+        mostrarMensagem("Selecione um registro na tabela primeiro.", "alert alert-danger");
+        return;
+      }
+
+      const resposta = await api.put("/api/v1/moradores", id, montarObjeto());
+
+      if (resposta.success == true) {
+        mostrarMensagem(resposta.message, "alert alert-success");
+      } else {
+        mostrarMensagem(resposta.error ? resposta.error.message : resposta.message, "alert alert-danger");
+      }
+
+      await listAll();
+    };
+    divBotoes.appendChild(btnAtualizar);
+
+    const btnLimpar = createButton("Limpar", "btn-secondary");
+    btnLimpar.onclick = function () {
+      limparFormulario();
+    };
+    divBotoes.appendChild(btnLimpar);
+
+    const btnFiltrar = createButton("Filtrar", "btn-outline-primary");
+    btnFiltrar.onclick = function () {
+      renderTable(filtrar());
+    };
+    divBotoesFiltro.appendChild(btnFiltrar);
+
+    const btnLimparFiltro = createButton("Limpar filtro", "btn-outline-secondary");
+    btnLimparFiltro.onclick = function () {
+      txtFiltro.value = "";
+      renderTable(API_DATA);
+    };
+    divBotoesFiltro.appendChild(btnLimparFiltro);
+
+    txtFiltro.onkeyup = function () {
+      renderTable(filtrar());
+    };
+
+    function filtrar() {
+      const texto = txtFiltro.value.trim().toLowerCase();
+      const campo = cmbCampoFiltro.value;
+
+      if (texto == "") {
+        return API_DATA;
+      }
+
+      return API_DATA.filter(function (item) {
+        const valor = item[campo];
+        if (valor === null || valor === undefined) {
+          return false;
+        }
+        return String(valor).toLowerCase().includes(texto);
+      });
+    }
+
+    async function carregarOpcoes() {
+      const resposta = await api.get("/api/v1/apartamentos");
+      txtidApartamento.innerHTML = "";
+
+      if (resposta.success == true) {
+        resposta.data.apartamentos.forEach(registro => {
+          const option = document.createElement("option");
+          option.value = registro.idApartamento;
+          option.textContent = "Apto " + registro.numero + " - Bloco " + registro.bloco;
+          txtidApartamento.appendChild(option);
+        });
+      }
+    }
+
+    async function listAll() {
+      const resposta = await api.get("/api/v1/moradores");
+
+      if (resposta.success == true) {
+        API_DATA = resposta.data.moradores;
+        renderTable(filtrar());
+      } else {
+        mostrarMensagem(resposta.message || "Falha ao listar", "alert alert-danger");
+      }
+    }
+
+    function renderTable(dados) {
+      divTabela.innerHTML = "";
+
+      const table = document.createElement("table");
+      table.className = "table table-bordered table-striped";
+
+      const thead = document.createElement("thead");
+      thead.className = "table-light";
+      const trHead = document.createElement("tr");
+
+      ["Id", "Nome", "CPF", "Email", "Telefone", "Apto", "Bloco", "Acoes"].forEach(texto => {
+        const th = document.createElement("th");
+        th.textContent = texto;
+        trHead.appendChild(th);
+      });
+
+      thead.appendChild(trHead);
+      table.appendChild(thead);
+
+      const tbody = document.createElement("tbody");
+
+      dados.forEach(item => {
+        const tr = document.createElement("tr");
+
+          const tdidMorador = document.createElement("td");
+          tdidMorador.textContent = item.idMorador;
+          tr.appendChild(tdidMorador);
+
+          const tdnomeMorador = document.createElement("td");
+          tdnomeMorador.textContent = item.nomeMorador;
+          tr.appendChild(tdnomeMorador);
+
+          const tdcpf = document.createElement("td");
+          tdcpf.textContent = item.cpf;
+          tr.appendChild(tdcpf);
+
+          const tdemail = document.createElement("td");
+          tdemail.textContent = item.email;
+          tr.appendChild(tdemail);
+
+          const tdtelefone = document.createElement("td");
+          tdtelefone.textContent = item.telefone;
+          tr.appendChild(tdtelefone);
+
+          const tdnumero = document.createElement("td");
+          tdnumero.textContent = item.numero;
+          tr.appendChild(tdnumero);
+
+          const tdbloco = document.createElement("td");
+          tdbloco.textContent = item.bloco;
+          tr.appendChild(tdbloco);
+
+        const tdAcoes = document.createElement("td");
+
+        const btnSel = createButton("Selecionar", "btn-sm btn-info");
+        btnSel.onclick = function () {
+          txtnomeMorador.value = item.nomeMorador;
+          txtcpf.value = item.cpf;
+          txtemail.value = item.email;
+          txttelefone.value = item.telefone;
+          txtidApartamento.value = item.idApartamento;
+          txtidMorador.value = item.idMorador;
+          mostrarMensagem("", "");
+        };
+        tdAcoes.appendChild(btnSel);
+
+        const btnExc = createButton("Excluir", "btn-sm btn-danger");
+        btnExc.onclick = async function () {
+          if (confirm("Confirma excluir o registro de id " + item.idMorador + "?")) {
+            const resposta = await api.delete("/api/v1/moradores", item.idMorador);
+
+            if (resposta && resposta.success == true) {
+              mostrarMensagem(resposta.message, "alert alert-success");
+            } else if (resposta) {
+              mostrarMensagem(resposta.error ? resposta.error.message : resposta.message, "alert alert-danger");
+            } else {
+              mostrarMensagem("Nao foi possivel excluir este registro.", "alert alert-danger");
+            }
+
+            await listAll();
+          }
+        };
+        tdAcoes.appendChild(btnExc);
+
+        tr.appendChild(tdAcoes);
+        tbody.appendChild(tr);
+      });
+
+      table.appendChild(tbody);
+      divTabela.appendChild(table);
+    }
+
+    await carregarOpcoes();
+    await listAll();
+</script>
+
+</body>
+
+</html>
